@@ -1,0 +1,7 @@
+{
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/pdf", "destination": "/pdf/index.html" },
+    { "source": "/pdf/:tool", "destination": "/pdf/index.html" }
+  ]
+}
