@@ -139,6 +139,26 @@
     handleRoute();
   }
 
+  function updateSeoMeta(tool) {
+    const title = tool
+      ? `${tool.title} Online Free — No Upload | VDS & CO`
+      : 'VDS & CO — 22 Free Private PDF & Image Tools Online';
+    const desc = tool
+      ? `${tool.short} 100% private in your browser — zero uploads, zero watermarks.`
+      : 'Merge, split, resize, compress PDF & JPG/PNG to exact KB/MB, crop, rotate, sign, protect, convert PDF to JPG/Word and JPG/Word to PDF — 100% private in your browser.';
+    const url = tool ? `https://vdstools.vercel.app/pdf/${tool.id}` : 'https://vdstools.vercel.app/pdf';
+
+    document.title = title;
+    const setMeta = (id, attr, val) => { const el = document.getElementById(id); if (el) el.setAttribute(attr, val); };
+    setMeta('meta-description', 'content', desc);
+    setMeta('canonical-link', 'href', url);
+    setMeta('og-title', 'content', title);
+    setMeta('og-desc', 'content', desc);
+    setMeta('og-url', 'content', url);
+    setMeta('tw-title', 'content', title);
+    setMeta('tw-desc', 'content', desc);
+  }
+
   function handleRoute() {
     const raw = getRouteToolId();
     if (!raw) {
@@ -147,6 +167,7 @@
       }
       state.currentToolId = null;
       state.ws = null;
+      updateSeoMeta(null);
       syncHeaderNav();
       renderHub();
       window.scrollTo({ top: 0 });
@@ -162,6 +183,7 @@
     }
     state.currentToolId = tool.id;
     state.ws = createWs(tool.id);
+    updateSeoMeta(tool);
     syncHeaderNav();
     renderWorkspace();
     window.scrollTo({ top: 0 });
