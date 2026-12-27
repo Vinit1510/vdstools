@@ -141,11 +141,11 @@
 
   function updateSeoMeta(tool) {
     const title = tool
-      ? `${tool.title} Online Free — VDS PDF | VDS Tools`
-      : 'VDS PDF · VDS Tools — 22 Free Private PDF & Image Tools Online';
+      ? `${tool.title} Online Free — VDSPDF | VDS Tools`
+      : 'VDSPDF | 22 Free Private Online PDF & Image Tools — VDS Tools';
     const desc = tool
-      ? `${tool.short} 100% private in your browser on VDS PDF (VDS Tools) — zero uploads, zero watermarks.`
-      : 'VDS PDF (VDSPDF / VDS Tools) — Merge, split, resize, compress PDF & JPG/PNG to exact KB/MB, crop, rotate, sign, protect, convert PDF to JPG/Word and JPG/Word to PDF — 100% private in your browser.';
+      ? `${tool.short} 100% private in your browser on VDSPDF (VDS PDF / VDS Tools) — zero uploads, zero watermarks.`
+      : 'VDSPDF (VDS PDF / VDS Tools) — Merge, split, resize, compress PDF & JPG/PNG to exact KB/MB, crop, rotate, sign, protect, convert PDF to JPG/Word and JPG/Word to PDF — 100% private in your browser.';
     const url = tool ? `https://vdstools.vercel.app/pdf/${tool.id}` : 'https://vdstools.vercel.app/pdf';
 
     document.title = title;
