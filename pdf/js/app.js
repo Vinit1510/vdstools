@@ -144,8 +144,8 @@
       ? `${tool.title} Online Free — VDSPDF | VDS Tools`
       : 'VDSPDF | 22 Free Private Online PDF & Image Tools — VDS Tools';
     const desc = tool
-      ? `${tool.short} 100% private in your browser on VDSPDF (VDS PDF / VDS Tools) — zero uploads, zero watermarks.`
-      : 'VDSPDF (VDS PDF / VDS Tools) — Merge, split, resize, compress PDF & JPG/PNG to exact KB/MB, crop, rotate, sign, protect, convert PDF to JPG/Word and JPG/Word to PDF — 100% private in your browser.';
+      ? `${tool.short} 100% private in your browser on VDSPDF — zero uploads, zero watermarks.`
+      : 'VDSPDF — 22 private PDF & image tools in your browser. Merge, split, compress to exact KB/MB, convert PDF to Word/JPG, crop & sign with zero uploads.';
     const url = tool ? `https://vdstools.vercel.app/pdf/${tool.id}` : 'https://vdstools.vercel.app/pdf';
 
     document.title = title;
