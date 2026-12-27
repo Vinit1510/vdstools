@@ -14,7 +14,7 @@
   /* Ink */
   --ink: #17171a;
   --ink-secondary: #56565f;
-  --ink-muted: #84848e;
+  --ink-muted: #63636e;
   --ink-inverse: #ffffff;
 
   /* Borders */
@@ -22,10 +22,11 @@
   --border-strong: #cfcfc8;
 
   /* Brand & Category Accents */
-  --accent: #dc3f34;
-  --accent-hover: #c43228;
+  --accent: #c43228;
+  --accent-hover: #a8271f;
   --accent-soft: #fdeceb;
-  --accent-ring: rgba(220, 63, 52, 0.22);
+  --accent-text: #b4251c;
+  --accent-ring: rgba(196, 50, 40, 0.22);
 
   --cat-organize: #dc3f34;
   --cat-organize-bg: #fdeceb;
@@ -86,7 +87,7 @@
 
   --ink: #f2f2f5;
   --ink-secondary: #a5a6b1;
-  --ink-muted: #767885;
+  --ink-muted: #9395a3;
   --ink-inverse: #0f1013;
 
   --border: #262830;
@@ -95,6 +96,7 @@
   --accent: #ef5b50;
   --accent-hover: #f47268;
   --accent-soft: rgba(239, 91, 80, 0.16);
+  --accent-text: #fca5a5;
   --accent-ring: rgba(239, 91, 80, 0.3);
 
   --cat-organize: #f26b61;
@@ -432,7 +434,7 @@ a { color: inherit; text-decoration: none; }
 .quick-drop-bar.drag-over {
   border-color: var(--accent);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .quick-drop-bar svg { width: 17px; height: 17px; flex-shrink: 0; }
 .quick-drop-bar strong { font-weight: 600; color: var(--ink); }
@@ -465,7 +467,7 @@ a { color: inherit; text-decoration: none; }
   height: 38px;
   border-radius: 10px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   display: grid;
   place-items: center;
   font-weight: 700;
@@ -616,7 +618,7 @@ a { color: inherit; text-decoration: none; }
 }
 .tool-badge.popular {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .tool-card h3 {
   margin: 0 0 5px;
