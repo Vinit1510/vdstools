@@ -3,8 +3,88 @@
   const I = window.Icons;
   const U = window.Utils;
   const R = window.ToolsRegistry;
-  const PR = window.PdfRenderer;
-  const PE = window.PdfEngines;
+  let PR = window.PdfRenderer;
+  let PE = window.PdfEngines;
+
+  // ── On-Demand Engine & Vendor Loader (keeps initial hub < 180 KB) ─────────
+  const _scriptPromises = new Map();
+  const CORE_ENGINE_SCRIPTS = [
+    'vendor/pdf.min.js',
+    'js/pdf-renderer.js',
+    'vendor/cantoo-pdf-lib.min.js',
+    'js/pdf-engines.js'
+  ];
+  const EXTRA_TOOL_DEPS = {
+    split: ['vendor/jszip.min.js'],
+    'pdf-to-jpg': ['vendor/jszip.min.js'],
+    'jpg-to-pdf': ['vendor/jszip.min.js'],
+    'compress-image': ['vendor/jszip.min.js'],
+    'pdf-to-excel': ['vendor/jszip.min.js'],
+    'pdf-to-word': ['vendor/docx.umd.js'],
+    'word-to-pdf': ['vendor/mammoth.browser.min.js', 'vendor/html2canvas.min.js'],
+    crop: ['js/crop-editor.js'],
+    sign: ['js/sign-editor.js']
+  };
+
+  function getToolScripts(toolId) {
+    const extra = EXTRA_TOOL_DEPS[toolId] || [];
+    if (toolId === 'compress-image' || toolId === 'text-to-pdf' || toolId === 'jpg-to-pdf' || toolId === 'word-to-pdf') {
+      return ['vendor/cantoo-pdf-lib.min.js', 'js/pdf-engines.js', ...extra];
+    }
+    return [...CORE_ENGINE_SCRIPTS, ...extra];
+  }
+
+  function loadScriptOnce(src) {
+    if (_scriptPromises.has(src)) return _scriptPromises.get(src);
+    const p = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = () => resolve();
+      s.onerror = () => {
+        _scriptPromises.delete(src);
+        reject(new Error(`Failed to load ${src}`));
+      };
+      document.head.appendChild(s);
+    });
+    _scriptPromises.set(src, p);
+    return p;
+  }
+
+  async function ensureToolDeps(toolId) {
+    const list = getToolScripts(toolId);
+    let noticeTimer = null;
+    const allDone = Promise.all(list.map(loadScriptOnce)).then(() => {
+      PR = window.PdfRenderer;
+      PE = window.PdfEngines;
+    });
+    // Only show a gentle loading notice if scripts aren't already cached
+    noticeTimer = setTimeout(() => {
+      U.toast('Loading PDF engine...', 'info', 2500);
+    }, 220);
+    try {
+      await allDone;
+    } finally {
+      clearTimeout(noticeTimer);
+    }
+  }
+
+  function scheduleCoreWarmup() {
+    if (navigator.connection && navigator.connection.saveData) return;
+    const kick = () => {
+      CORE_ENGINE_SCRIPTS.forEach(src => {
+        loadScriptOnce(src).then(() => {
+          PR = window.PdfRenderer;
+          PE = window.PdfEngines;
+        }).catch(() => {});
+      });
+    };
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(kick, { timeout: 2000 });
+    } else {
+      setTimeout(kick, 900);
+    }
+  }
 
   const appRoot = document.getElementById('app-root');
 
@@ -189,6 +269,8 @@
     syncHeaderNav();
     renderWorkspace();
     window.scrollTo({ top: 0 });
+    // Preload this tool's engine immediately while user picks/drops their file
+    ensureToolDeps(tool.id).catch(() => {});
 
     // Consume pending chained output or smart-dropped home files
     if (state.pendingChain) {
@@ -473,6 +555,7 @@
     if (!files.length) return;
 
     try {
+      await ensureToolDeps(tool.id);
       if (tool.id === 'merge') {
         const pdfs = files.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
         if (!pdfs.length) throw new Error('Please choose PDF files to merge.');
@@ -2414,6 +2497,7 @@ Everything typesets into crisp, multi-page vector PDFs.">${U.escapeHtml(ws.opts.
     };
 
     try {
+      await ensureToolDeps(tool.id);
       let res = null;
       const o = ws.opts;
       const f = ws.singleFile;
@@ -2818,6 +2902,7 @@ Everything typesets into crisp, multi-page vector PDFs.">${U.escapeHtml(ws.opts.
     window.addEventListener('popstate', handleRoute);
     window.addEventListener('hashchange', handleRoute);
     handleRoute();
+    scheduleCoreWarmup();
   }
 
   init();

@@ -3,5 +3,19 @@
   "rewrites": [
     { "source": "/pdf", "destination": "/pdf/index.html" },
     { "source": "/pdf/:tool", "destination": "/pdf/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/pdf/vendor/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/pdf/(css|js)/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" }
+      ]
+    }
   ]
 }

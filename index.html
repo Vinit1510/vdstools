@@ -645,6 +645,29 @@
       if (location.protocol === 'file:') {
         document.querySelectorAll('a[href="./pdf"]').forEach(a => a.setAttribute('href', './pdf/index.html'));
         document.querySelectorAll('a[href="./"]').forEach(a => a.setAttribute('href', './index.html'));
+      } else if (!(navigator.connection && navigator.connection.saveData)) {
+        // Warm lightweight PDF Studio hub assets in background so clicking opens immediately
+        const warmPdfStudio = () => {
+          [
+            './pdf',
+            './pdf/css/styles.css',
+            './pdf/css/workspace.css',
+            './pdf/js/icons.js',
+            './pdf/js/utils.js',
+            './pdf/js/tools-registry.js',
+            './pdf/js/app.js'
+          ].forEach(href => {
+            if (document.head.querySelector(`link[rel="prefetch"][href="${href}"]`)) return;
+            const l = document.createElement('link');
+            l.rel = 'prefetch';
+            l.href = href;
+            document.head.appendChild(l);
+          });
+        };
+        document.querySelectorAll('a[href="./pdf"]').forEach(a => {
+          a.addEventListener('pointerenter', warmPdfStudio, { once: true });
+        });
+        setTimeout(warmPdfStudio, 600);
       }
     })();
   </script>

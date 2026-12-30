@@ -1,6 +1,5 @@
 /* Real, client-side PDF & Image processing engines for all 23 VDS & CO tools */
 window.PdfEngines = (function () {
-  const { PDFLib, docx, mammoth, html2canvas } = window;
   const U = window.Utils;
 
   function assertPdfLib() {
