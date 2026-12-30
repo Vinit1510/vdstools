@@ -3,7 +3,7 @@
 **Live App:** [https://vdstools.vercel.app/](https://vdstools.vercel.app/)  
 **PDF & Image Studio:** [https://vdstools.vercel.app/pdf](https://vdstools.vercel.app/pdf)
 
-A fast, zero-build, 100% browser-based suite of **22 private PDF & image tools** by **VDS & CO (Vinit)**. Every file is processed locally in your browser memory — **zero server uploads, zero watermarks, works offline**.
+A fast, zero-build, 100% browser-based suite of **23 private PDF & image tools** by **VDS & CO (Vinit)**. Every file is processed locally in your browser memory — **zero server uploads, zero watermarks, works offline**.
 
 ---
 
@@ -15,6 +15,7 @@ A fast, zero-build, 100% browser-based suite of **22 private PDF & image tools**
 - **[Compress JPG / PNG](https://vdstools.vercel.app/pdf/compress-image)** — Batch compress images to **exact target KB / MB**
 - **[JPG to PDF](https://vdstools.vercel.app/pdf/jpg-to-pdf)** — Convert JPG, PNG, or WebP photos into sized PDFs (with A→Z / reverse sorting)
 - **[PDF to Word (.docx)](https://vdstools.vercel.app/pdf/pdf-to-word)** — Convert PDFs into editable Word documents
+- **[PDF to Excel (.xlsx)](https://vdstools.vercel.app/pdf/pdf-to-excel)** — Extract PDF tables and columns into editable Excel (.xlsx) or CSV sheets
 - **[Word to PDF (.docx)](https://vdstools.vercel.app/pdf/word-to-pdf)** — Turn `.docx` files into clean paginated PDFs
 - **[PDF to JPG / PNG](https://vdstools.vercel.app/pdf/pdf-to-jpg)** — Export PDF pages up to 300 DPI or ZIP download
 - **[Organize Pages](https://vdstools.vercel.app/pdf/organize)** — Reorder, reverse, rotate, duplicate, delete, or add blank pages

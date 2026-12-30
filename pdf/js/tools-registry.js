@@ -1,4 +1,4 @@
-/* Single source of truth for all 22 VDS & CO tools */
+/* Single source of truth for all 23 VDS & CO tools */
 window.ToolsRegistry = (function () {
   const CATEGORIES = [
     { id: 'all',      label: 'All Tools',         color: 'var(--ink)' },
@@ -116,6 +116,20 @@ window.ToolsRegistry = (function () {
       acceptKind: 'pdf',
       multiple: false,
       keywords: 'pdf to word doc docx editable document convert ocr extract',
+      chains: []
+    },
+    {
+      id: 'pdf-to-excel',
+      title: 'PDF to Excel',
+      short: 'Extract PDF tables & columns into editable Excel (.xlsx) or CSV sheets.',
+      category: 'convert',
+      icon: 'pdfToExcel',
+      badge: 'XLSX',
+      badgeKind: 'popular',
+      accept: '.pdf,application/pdf',
+      acceptKind: 'pdf',
+      multiple: false,
+      keywords: 'pdf to excel xlsx xls csv spreadsheet table extract columns invoice statement',
       chains: []
     },
     {
@@ -337,7 +351,7 @@ window.ToolsRegistry = (function () {
     if (name.endsWith('.txt') || name.endsWith('.md')) {
       return ['text-to-pdf'];
     }
-    return ['merge', 'split', 'resize', 'pdf-to-jpg', 'pdf-to-word', 'compress'];
+    return ['merge', 'split', 'resize', 'pdf-to-jpg', 'pdf-to-word', 'pdf-to-excel', 'compress'];
   }
 
   return { CATEGORIES, TOOLS, getById, getByCategory, search, recommendForFile };

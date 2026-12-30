@@ -1,4 +1,4 @@
-/* Real, client-side PDF & Image processing engines for all 22 VDS & CO tools */
+/* Real, client-side PDF & Image processing engines for all 23 VDS & CO tools */
 window.PdfEngines = (function () {
   const { PDFLib, docx, mammoth, html2canvas } = window;
   const U = window.Utils;
@@ -1818,6 +1818,414 @@ window.PdfEngines = (function () {
     };
   }
 
+  /* ── 8B. PDF TO EXCEL (.xlsx / .csv) ───────────────────────────────────── */
+  async function extractExcelPageRows(pdfJsDoc, pageNum, mode) {
+    const page = await pdfJsDoc.getPage(pageNum);
+    const vp = page.getViewport({ scale: 1 });
+    const content = await page.getTextContent({ includeMarkedContent: false });
+
+    const items = [];
+    for (const it of content.items) {
+      if (!('str' in it) || !it.str.trim()) continue;
+      const tx = it.transform || [1, 0, 0, 1, 0, 0];
+      const fontSize = Math.max(4, Math.hypot(tx[0], tx[1]) || it.height || 10);
+      const x = tx[4];
+      const y = vp.height - tx[5];
+      const width = Math.max(0, it.width || (it.str.length * fontSize * 0.5));
+      const bold = /bold|black|heavy|semibold|demi|medi/i.test(it.fontName || '');
+      items.push({ str: it.str, x, endX: x + width, y, width, fontSize, bold });
+    }
+    if (!items.length) return { rows: [], boldRows: new Set() };
+
+    items.sort((a, b) => {
+      const tol = Math.min(a.fontSize, b.fontSize) * 0.45;
+      if (Math.abs(a.y - b.y) > tol) return a.y - b.y;
+      return a.x - b.x;
+    });
+
+    // Group items into visual rows
+    const rawRows = [];
+    for (const it of items) {
+      const prev = rawRows[rawRows.length - 1];
+      const tol = prev ? Math.max(2.5, Math.min(prev.avgSize, it.fontSize) * 0.45) : 0;
+      if (prev && Math.abs(prev.y - it.y) <= tol) {
+        prev.items.push(it);
+        prev.avgSize = (prev.avgSize * prev.count + it.fontSize) / (prev.count + 1);
+        prev.count++;
+      } else {
+        rawRows.push({ y: it.y, avgSize: it.fontSize, count: 1, items: [it] });
+      }
+    }
+
+    // Merge close horizontal items within each row into cell tokens
+    const tokenRows = rawRows.map(r => {
+      r.items.sort((a, b) => a.x - b.x);
+      const tokens = [];
+      let boldCount = 0;
+      for (const it of r.items) {
+        const clean = it.str.replace(/\s+/g, ' ').trim();
+        if (!clean) continue;
+        if (it.bold) boldCount++;
+        const last = tokens[tokens.length - 1];
+        const gap = last ? (it.x - last.endX) : Infinity;
+        if (last && gap <= r.avgSize * 1.35) {
+          last.text += (gap > r.avgSize * 0.2 ? ' ' : '') + clean;
+          last.endX = Math.max(last.endX, it.endX);
+        } else {
+          tokens.push({ text: clean, x: it.x, endX: it.endX });
+        }
+      }
+      return {
+        tokens: tokens.filter(t => t.text.length > 0),
+        isBold: r.items.length > 0 && (boldCount / r.items.length) >= 0.6
+      };
+    }).filter(r => r.tokens.length > 0);
+
+    const boldRows = new Set();
+    if (mode === 'lines') {
+      const rows = tokenRows.map((r, i) => {
+        if (r.isBold) boldRows.add(i);
+        return r.tokens.map(t => t.text);
+      });
+      return { rows, boldRows };
+    }
+
+    // Smart column alignment: cluster X-intervals from multi-cell rows
+    const candidates = [];
+    for (const r of tokenRows) {
+      if (r.tokens.length < 2) continue;
+      for (const t of r.tokens) {
+        if ((t.endX - t.x) < vp.width * 0.55) candidates.push(t);
+      }
+    }
+    if (!candidates.length) {
+      const rows = tokenRows.map((r, i) => {
+        if (r.isBold) boldRows.add(i);
+        return r.tokens.map(t => t.text);
+      });
+      return { rows, boldRows };
+    }
+
+    candidates.sort((a, b) => a.x - b.x);
+    const cols = [];
+    for (const t of candidates) {
+      let best = null;
+      let bestScore = -1;
+      for (const c of cols) {
+        const overlap = Math.min(c.maxX, t.endX) - Math.max(c.minX, t.x);
+        if (overlap >= 2) {
+          if (overlap > bestScore) { bestScore = overlap; best = c; }
+        }
+      }
+      if (best) {
+        best.minX = Math.min(best.minX, t.x);
+        best.maxX = Math.max(best.maxX, t.endX);
+      } else {
+        cols.push({ minX: t.x, maxX: t.endX });
+      }
+    }
+    cols.sort((a, b) => a.minX - b.minX);
+
+    const rows = tokenRows.map((r, rowIdx) => {
+      if (r.isBold) boldRows.add(rowIdx);
+      if (r.tokens.length === 1 && (r.tokens[0].endX - r.tokens[0].x) > vp.width * 0.5) {
+        return [r.tokens[0].text];
+      }
+      const rowArr = new Array(cols.length).fill('');
+      for (const t of r.tokens) {
+        let bestIdx = 0;
+        let bestOverlap = -Infinity;
+        const tMid = (t.x + t.endX) / 2;
+        for (let ci = 0; ci < cols.length; ci++) {
+          const c = cols[ci];
+          const overlap = Math.min(c.maxX, t.endX) - Math.max(c.minX, t.x);
+          if (overlap > bestOverlap) {
+            bestOverlap = overlap;
+            bestIdx = ci;
+          }
+        }
+        if (bestOverlap < 0) {
+          let minDist = Infinity;
+          for (let ci = 0; ci < cols.length; ci++) {
+            const cMid = (cols[ci].minX + cols[ci].maxX) / 2;
+            const d = Math.abs(tMid - cMid);
+            if (d < minDist) { minDist = d; bestIdx = ci; }
+          }
+        }
+        rowArr[bestIdx] = rowArr[bestIdx] ? `${rowArr[bestIdx]} ${t.text}` : t.text;
+      }
+      while (rowArr.length > 1 && rowArr[rowArr.length - 1] === '') rowArr.pop();
+      return rowArr;
+    });
+
+    return { rows, boldRows };
+  }
+
+  async function buildXlsxBlob(sheets, parseNumbers = true) {
+    if (!window.JSZip) throw new Error('ZIP library failed to load.');
+    const zip = new window.JSZip();
+
+    const cleanXml = s => String(s == null ? '' : s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+    const escXml = s => cleanXml(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+    const colLetter = idx => {
+      let s = '';
+      let n = idx + 1;
+      while (n > 0) {
+        const rem = (n - 1) % 26;
+        s = String.fromCharCode(65 + rem) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    };
+    const tryNumber = val => {
+      if (!parseNumbers) return null;
+      const t = String(val || '').trim();
+      if (!t || (t.length > 1 && /^-?0\d/.test(t))) return null;
+      if (!/^-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(t)) return null;
+      const plain = t.replace(/,/g, '');
+      const intDigits = plain.replace('-', '').split('.')[0];
+      if (intDigits.length > 15) return null;
+      const num = Number(plain);
+      return Number.isFinite(num) ? num : null;
+    };
+
+    const sharedStrings = [];
+    const sharedMap = new Map();
+    const internString = val => {
+      const s = cleanXml(val);
+      if (sharedMap.has(s)) return sharedMap.get(s);
+      const id = sharedStrings.length;
+      sharedStrings.push(s);
+      sharedMap.set(s, id);
+      return id;
+    };
+
+    // Sanitize and deduplicate sheet names (Excel max 31 chars, forbidden \ / ? * [ ] :)
+    const usedNames = new Set();
+    const safeSheets = sheets.map((sh, i) => {
+      let base = cleanXml(sh.name || `Page ${i + 1}`).replace(/[\\/?*\[\]:]/g, ' ').trim() || `Sheet ${i + 1}`;
+      base = base.slice(0, 31);
+      let candidate = base;
+      let suffix = 2;
+      while (usedNames.has(candidate.toLowerCase())) {
+        const tag = ` (${suffix++})`;
+        candidate = base.slice(0, 31 - tag.length) + tag;
+      }
+      usedNames.add(candidate.toLowerCase());
+      return { ...sh, name: candidate };
+    });
+
+    const contentTypeOverrides = [
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
+      '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+    ];
+    const wbRels = [];
+    const wbSheets = [];
+
+    safeSheets.forEach((sh, idx) => {
+      const num = idx + 1;
+      contentTypeOverrides.push(
+        `<Override PartName="/xl/worksheets/sheet${num}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+      );
+      wbRels.push(`<Relationship Id="rId${num}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${num}.xml"/>`);
+      wbSheets.push(`<sheet name="${escXml(sh.name)}" sheetId="${num}" r:id="rId${num}"/>`);
+
+      const maxCols = sh.rows.reduce((m, r) => Math.max(m, r.length), 1);
+      const colWidths = new Array(maxCols).fill(10);
+      for (const r of sh.rows) {
+        for (let ci = 0; ci < r.length; ci++) {
+          const len = String(r[ci] || '').length;
+          if (len + 3 > colWidths[ci]) colWidths[ci] = Math.min(54, len + 3);
+        }
+      }
+      const colsXml = `<cols>${colWidths.map((w, ci) => `<col min="${ci + 1}" max="${ci + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
+
+      const rowsXml = sh.rows.map((r, ri) => {
+        const rNum = ri + 1;
+        const styleId = (sh.boldRows && sh.boldRows.has(ri)) ? 1 : 0;
+        const cellsXml = [];
+        for (let ci = 0; ci < r.length; ci++) {
+          const raw = r[ci];
+          if (raw === '' || raw === null || raw === undefined) continue;
+          const ref = `${colLetter(ci)}${rNum}`;
+          const numVal = tryNumber(raw);
+          if (numVal !== null) {
+            cellsXml.push(`<c r="${ref}" t="n" s="${styleId}"><v>${numVal}</v></c>`);
+          } else {
+            const sIdx = internString(raw);
+            cellsXml.push(`<c r="${ref}" t="s" s="${styleId}"><v>${sIdx}</v></c>`);
+          }
+        }
+        return cellsXml.length ? `<row r="${rNum}">${cellsXml.join('')}</row>` : '';
+      }).filter(Boolean).join('');
+
+      const wsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+        colsXml + `<sheetData>${rowsXml}</sheetData></worksheet>`;
+      zip.file(`xl/worksheets/sheet${num}.xml`, wsXml);
+    });
+
+    const stylesId = safeSheets.length + 1;
+    const stringsId = safeSheets.length + 2;
+    wbRels.push(`<Relationship Id="rId${stylesId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`);
+    wbRels.push(`<Relationship Id="rId${stringsId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>`);
+
+    zip.file('[Content_Types].xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+      `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+      `<Default Extension="xml" ContentType="application/xml"/>` +
+      contentTypeOverrides.join('') + `</Types>`);
+
+    zip.file('_rels/.rels',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
+      `</Relationships>`);
+
+    zip.file('xl/workbook.xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+      `<sheets>${wbSheets.join('')}</sheets></workbook>`);
+
+    zip.file('xl/_rels/workbook.xml.rels',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wbRels.join('')}</Relationships>`);
+
+    zip.file('xl/styles.xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+      `<fonts count="2">` +
+        `<font><sz val="11"/><name val="Calibri"/></font>` +
+        `<font><b/><sz val="11"/><name val="Calibri"/></font>` +
+      `</fonts>` +
+      `<fills count="3">` +
+        `<fill><patternFill patternType="none"/></fill>` +
+        `<fill><patternFill patternType="gray125"/></fill>` +
+        `<fill><patternFill patternType="solid"><fgColor rgb="FFF3F4F6"/></patternFill></fill>` +
+      `</fills>` +
+      `<borders count="2">` +
+        `<border><left/><right/><top/><bottom/><diagonal/></border>` +
+        `<border><left style="thin"><color rgb="FFE2E2DD"/></left><right style="thin"><color rgb="FFE2E2DD"/></right><top style="thin"><color rgb="FFE2E2DD"/></top><bottom style="thin"><color rgb="FFE2E2DD"/></bottom><diagonal/></border>` +
+      `</borders>` +
+      `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
+      `<cellXfs count="2">` +
+        `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>` +
+        `<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>` +
+      `</cellXfs>` +
+      `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>` +
+      `</styleSheet>`);
+
+    const siXml = sharedStrings.map(s => `<si><t xml:space="preserve">${escXml(s)}</t></si>`).join('');
+    zip.file('xl/sharedStrings.xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${sharedStrings.length}" uniqueCount="${sharedStrings.length}">${siXml}</sst>`);
+
+    return zip.generateAsync({
+      type: 'blob',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 6 }
+    });
+  }
+
+  async function pdfToExcel(pdfJsDoc, baseName, opts = {}, onProgress) {
+    const total = pdfJsDoc.numPages;
+    const pageNums = U.resolvePageScope(opts.scope || 'all', opts.range, total);
+    if (!pageNums.length) throw new Error('No pages selected.');
+
+    const mode = opts.mode || 'smart';
+    const sheetMode = opts.sheetMode || 'perPage';
+    const format = opts.format || 'xlsx';
+    const parseNumbers = opts.parseNumbers !== false;
+    const stem = U.stripExt(baseName);
+
+    const perPage = [];
+    let totalRows = 0;
+    for (let i = 0; i < pageNums.length; i++) {
+      const pNum = pageNums[i];
+      const extracted = await extractExcelPageRows(pdfJsDoc, pNum, mode);
+      totalRows += extracted.rows.length;
+      perPage.push({ pageNum: pNum, ...extracted });
+      if (onProgress) onProgress(0.1 + ((i + 1) / pageNums.length) * 0.72);
+    }
+
+    if (totalRows === 0) {
+      throw new Error('No selectable text found on the selected pages. Scanned image PDFs require OCR to extract tables.');
+    }
+
+    let sheets = [];
+    if (sheetMode === 'single') {
+      const combinedRows = [];
+      const combinedBold = new Set();
+      perPage.forEach((pg, idx) => {
+        if (!pg.rows.length) return;
+        if (idx > 0 && combinedRows.length > 0) combinedRows.push([]);
+        const offset = combinedRows.length;
+        pg.rows.forEach((r, ri) => {
+          combinedRows.push(r);
+          if (pg.boldRows.has(ri)) combinedBold.add(offset + ri);
+        });
+      });
+      sheets = [{ name: 'Extracted Data', rows: combinedRows, boldRows: combinedBold }];
+    } else {
+      sheets = perPage
+        .filter(pg => pg.rows.length > 0)
+        .map(pg => ({ name: `Page ${pg.pageNum}`, rows: pg.rows, boldRows: pg.boldRows }));
+    }
+
+    const toCsv = rows => '\uFEFF' + rows.map(r => r.map(cell => {
+      const s = String(cell == null ? '' : cell);
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }).join(',')).join('\r\n');
+
+    if (format === 'csv') {
+      if (sheets.length === 1) {
+        const csv = toCsv(sheets[0].rows);
+        if (onProgress) onProgress(1);
+        return {
+          blob: new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+          filename: `${stem}.csv`,
+          pages: pageNums.length,
+          rows: totalRows,
+          sheets: 1,
+          mime: 'text/csv;charset=utf-8'
+        };
+      }
+      const entries = sheets.map(sh => ({
+        name: `${stem}_${sh.name.toLowerCase().replace(/\s+/g, '_')}.csv`,
+        data: new TextEncoder().encode(toCsv(sh.rows))
+      }));
+      const zipBlob = await U.buildZip(entries);
+      if (onProgress) onProgress(1);
+      return {
+        blob: zipBlob,
+        filename: `${stem}_csv_sheets.zip`,
+        pages: pageNums.length,
+        rows: totalRows,
+        sheets: sheets.length,
+        fileCount: entries.length,
+        mime: 'application/zip'
+      };
+    }
+
+    const xlsxBlob = await buildXlsxBlob(sheets, parseNumbers);
+    if (onProgress) onProgress(1);
+    return {
+      blob: xlsxBlob,
+      filename: `${stem}.xlsx`,
+      pages: pageNums.length,
+      rows: totalRows,
+      sheets: sheets.length,
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    };
+  }
+
   return {
     mergePdfs,
     splitPdf,
@@ -1827,6 +2235,7 @@ window.PdfEngines = (function () {
     pdfToImages,
     imagesToPdf,
     pdfToWord,
+    pdfToExcel,
     wordToPdf,
     pdfToText,
     textToPdf,

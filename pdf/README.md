@@ -1,13 +1,13 @@
 # VDS & CO — Complete Private PDF & Image Studio
 
-A fast, zero-build, 100% browser-based PDF & image studio containing **22 real tools**. All files are processed locally inside your browser memory — zero uploads, zero watermarks, works offline.
+A fast, zero-build, 100% browser-based PDF & image studio containing **23 real tools**. All files are processed locally inside your browser memory — zero uploads, zero watermarks, works offline.
 
 ## Quick Start
 
 Double-click **`index.html`** in this folder to open **VDS & CO** in Chrome, Edge, Firefox, or Safari.
 *(Optional: serve with any static HTTP server for Web Worker acceleration.)*
 
-## Included Tools (22)
+## Included Tools (23)
 
 ### Organize
 - **Merge PDF** — Combine multiple PDFs in any drag-and-drop order, with optional A4/Letter/first-page normalization.
@@ -20,6 +20,7 @@ Double-click **`index.html`** in this folder to open **VDS & CO** in Chrome, Edg
 - **PDF to JPG / PNG / WebP** — Export pages up to 300 DPI with quality slider, transparency option (PNG), and ZIP download.
 - **JPG to PDF** — Convert JPG, PNG, or WebP photos with custom paper size, orientation, margins, fit mode, rotation, single PDF or separate PDFs (ZIP).
 - **PDF to Word (.docx)** — Genuine editable Microsoft Word documents (headings, bold/italic, bullets, tables, page breaks), plus Exact Visual Layout and Hybrid modes.
+- **PDF to Excel (.xlsx / .csv)** — Extract PDF tables & columns into styled Excel `.xlsx` workbooks or UTF-8 `.csv` files with automatic numeric cell formatting.
 - **Word to PDF (.docx)** — Convert `.docx` files into paginated PDFs preserving headings, lists, tables, and embedded images.
 - **PDF to Text / MD** — Extract clean plain text or Markdown with word/character stats.
 - **Text to PDF** — Typeset plain text or Markdown into crisp multi-page vector PDFs.

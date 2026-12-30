@@ -1,4 +1,4 @@
-/* VDS & CO — Application Router, Hub View, Workspace Controller & All 22 Tools */
+/* VDS & CO — Application Router, Hub View, Workspace Controller & All 23 Tools */
 (function () {
   const I = window.Icons;
   const U = window.Utils;
@@ -44,6 +44,8 @@
         return { pageSize: 'a4', orientation: 'auto', margin: 10, marginUnit: 'mm', fitMode: 'contain', background: '#ffffff', quality: 90, outputMode: 'single', customW: 210, customH: 297, unit: 'mm', filename: 'images.pdf' };
       case 'pdf-to-word':
         return { mode: 'editable', scope: 'all', range: '', dpi: 150, pageBreaks: true };
+      case 'pdf-to-excel':
+        return { format: 'xlsx', mode: 'smart', sheetMode: 'perPage', scope: 'all', range: '', parseNumbers: true };
       case 'word-to-pdf':
         return { pageSize: 'a4', orientation: 'portrait', marginMm: 16, fontSize: 13 };
       case 'pdf-to-text':
@@ -142,10 +144,10 @@
   function updateSeoMeta(tool) {
     const title = tool
       ? `${tool.title} Online Free — VDSPDF | VDS Tools`
-      : 'VDSPDF | 22 Free Private Online PDF & Image Tools — VDS Tools';
+      : 'VDSPDF | 23 Free Private Online PDF & Image Tools — VDS Tools';
     const desc = tool
       ? `${tool.short} 100% private in your browser on VDSPDF — zero uploads, zero watermarks.`
-      : 'VDSPDF — 22 private PDF & image tools in your browser. Merge, split, compress to exact KB/MB, convert PDF to Word/JPG, crop & sign with zero uploads.';
+      : 'VDSPDF — 23 private PDF & image tools in your browser. Merge, split, compress to exact KB/MB, convert PDF to Excel/Word & sign with zero uploads.';
     const url = tool ? `https://vdstools.vercel.app/pdf/${tool.id}` : 'https://vdstools.vercel.app/pdf';
 
     document.title = title;
@@ -1617,6 +1619,43 @@ Everything typesets into crisp, multi-page vector PDFs.">${U.escapeHtml(ws.opts.
         `;
         break;
 
+      case 'pdf-to-excel':
+        ctaLabel = o.format === 'csv' ? 'Convert to CSV' : 'Convert to Excel (.xlsx)';
+        body = `
+          <div class="field">
+            <label class="field-label">Output Format</label>
+            <div class="segmented" id="opt-xfmt">
+              <button class="seg-btn ${o.format === 'xlsx' ? 'active' : ''}" data-v="xlsx">Excel (.xlsx)</button>
+              <button class="seg-btn ${o.format === 'csv' ? 'active' : ''}" data-v="csv">CSV (.csv)</button>
+            </div>
+          </div>
+          <div class="choice-stack">
+            <button class="choice-card ${o.mode === 'smart' ? 'active' : ''}" data-xmode="smart">
+              <strong>Smart Table Columns</strong><span>Aligns columns &amp; numbers across rows (invoices, statements, tables).</span>
+            </button>
+            <button class="choice-card ${o.mode === 'lines' ? 'active' : ''}" data-xmode="lines">
+              <strong>Row-by-Row Split</strong><span>Splits each line on column gaps without cross-row alignment.</span>
+            </button>
+          </div>
+          <div class="field">
+            <label class="field-label">Sheets Layout</label>
+            <div class="segmented" id="opt-xsheet">
+              <button class="seg-btn ${o.sheetMode === 'perPage' ? 'active' : ''}" data-v="perPage">Sheet per Page</button>
+              <button class="seg-btn ${o.sheetMode === 'single' ? 'active' : ''}" data-v="single">Combine 1 Sheet</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">Pages</label>
+            <select class="select" id="opt-scope">
+              <option value="all" ${o.scope === 'all' ? 'selected' : ''}>All Pages (${ws.pageCount})</option>
+              <option value="custom" ${o.scope === 'custom' ? 'selected' : ''}>Custom Range</option>
+            </select>
+            ${o.scope === 'custom' ? `<input class="input mono" id="opt-range" value="${U.escapeHtml(o.range)}" placeholder="1-3, 5">` : ''}
+          </div>
+          ${o.format === 'xlsx' ? `<label class="check-row"><input type="checkbox" id="opt-xnums" ${o.parseNumbers !== false ? 'checked' : ''}> Format numeric cells as Excel numbers</label>` : ''}
+        `;
+        break;
+
       case 'word-to-pdf':
         ctaLabel = `Convert to PDF`;
         body = `
@@ -2157,6 +2196,14 @@ Everything typesets into crisp, multi-page vector PDFs.">${U.escapeHtml(ws.opts.
       on('#opt-range', 'input', e => { o.range = e.target.value; });
       on('#opt-pbreaks', 'change', e => { o.pageBreaks = e.target.checked; });
     }
+    if (tool.id === 'pdf-to-excel') {
+      bindSeg('#opt-xfmt', 'format', () => renderInspector(el, tool, ws));
+      el.querySelectorAll('[data-xmode]').forEach(b => b.onclick = () => { o.mode = b.dataset.xmode; renderInspector(el, tool, ws); });
+      bindSeg('#opt-xsheet', 'sheetMode', () => renderInspector(el, tool, ws));
+      on('#opt-scope', 'change', e => { o.scope = e.target.value; renderInspector(el, tool, ws); });
+      on('#opt-range', 'input', e => { o.range = e.target.value; });
+      on('#opt-xnums', 'change', e => { o.parseNumbers = e.target.checked; });
+    }
     if (tool.id === 'word-to-pdf') {
       on('#opt-psize', 'change', e => { o.pageSize = e.target.value; });
       on('#opt-margin', 'input', e => { o.marginMm = +e.target.value; });
@@ -2397,6 +2444,9 @@ Everything typesets into crisp, multi-page vector PDFs.">${U.escapeHtml(ws.opts.
         case 'pdf-to-word':
           res = await PE.pdfToWord(ws.pdfJsDoc, f.name, o, onProgress);
           break;
+        case 'pdf-to-excel':
+          res = await PE.pdfToExcel(ws.pdfJsDoc, f.name, o, onProgress);
+          break;
         case 'word-to-pdf':
           res = await PE.wordToPdf(ws.docxFile, o, onProgress);
           break;
@@ -2525,6 +2575,8 @@ Everything typesets into crisp, multi-page vector PDFs.">${U.escapeHtml(ws.opts.
             ${deltaHtml}
             ${targetChip}
             ${r.pages ? `<span class="metric-chip">${r.pages} page${r.pages > 1 ? 's' : ''}</span>` : ''}
+            ${r.sheets ? `<span class="metric-chip">${r.sheets} sheet${r.sheets > 1 ? 's' : ''}</span>` : ''}
+            ${r.rows ? `<span class="metric-chip">${r.rows} row${r.rows > 1 ? 's' : ''}</span>` : ''}
             ${r.fileCount ? `<span class="metric-chip">${r.fileCount} files in ZIP</span>` : ''}
             ${r.wordCount ? `<span class="metric-chip">${r.wordCount} words</span>` : ''}
           </div>
